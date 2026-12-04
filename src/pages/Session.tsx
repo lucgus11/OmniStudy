@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CardView } from '@/components/CardView';
 import { Loading, ProgressBar } from '@/components/ui';
-import { db } from '@/lib/db';
+import { loadCards } from '@/lib/active';
 import { formatClock, formatDuration } from '@/lib/date';
 import { useTick } from '@/lib/hooks';
 import { gradeCard, recordSession } from '@/lib/repo';
@@ -66,7 +66,7 @@ export default function Session() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const cards = await db.cards.filter((c) => !c.deleted).toArray();
+      const cards = await loadCards({ subjectId, courseId, includeArchived: !!courseId });
       if (alive) setQueue(buildQueue(cards, { pace, subjectId, courseId, force }));
     })();
     return () => {

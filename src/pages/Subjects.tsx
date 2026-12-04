@@ -1,17 +1,23 @@
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArchivedList } from '@/components/ArchivedList';
 import { SubjectForm } from '@/components/SubjectForm';
-import { EmptyState, Loading, PageHeader, ProgressBar } from '@/components/ui';
+import { EmptyState, Loading, PageHeader, ProgressBar, useToast } from '@/components/ui';
 import { countdownLabel, daysUntil } from '@/lib/date';
 import { useCards, useCourses, useSubjects } from '@/lib/hooks';
+import { setSubjectArchived } from '@/lib/repo';
 import { subjectStats } from '@/lib/stats';
 
 export default function Subjects() {
-  const subjects = useSubjects();
+  const toast = useToast();
+  const allSubjects = useSubjects('all');
   const courses = useCourses();
   const cards = useCards();
   const [creating, setCreating] = useState(false);
+
+  const subjects = useMemo(() => allSubjects?.filter((s) => !s.archived), [allSubjects]);
+  const archived = useMemo(() => allSubjects?.filter((s) => !!s.archived) ?? [], [allSubjects]);
 
   const rows = useMemo(() => {
     if (!subjects || !courses || !cards) return null;
@@ -67,6 +73,17 @@ export default function Subjects() {
           ))}
         </ul>
       )}
+
+      <div className="mt-8">
+        <ArchivedList
+          title="Matières archivées"
+          items={archived.map((a) => ({ id: a.id, label: a.name, to: `/subject/${a.id}`, color: a.color }))}
+          onRestore={(sid) => {
+            void setSubjectArchived(sid, false);
+            toast('Matière restaurée.', 'success');
+          }}
+        />
+      </div>
 
       <SubjectForm open={creating} onClose={() => setCreating(false)} />
     </>

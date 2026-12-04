@@ -1,11 +1,11 @@
-import { ArrowLeft, EyeOff, Headphones, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, EyeOff, Gamepad2, Headphones, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { RichText } from '@/components/RichText';
 import { EmptyState, Loading, PageHeader, Segmented, Spinner, useToast } from '@/components/ui';
 import { generateForCourse, generateMoreForCourse } from '@/lib/generate';
 import { useCards, useCourse, useOnline } from '@/lib/hooks';
-import { deleteCard, deleteCourse, updateCourse } from '@/lib/repo';
+import { deleteCard, deleteCourse, setCourseArchived, updateCourse } from '@/lib/repo';
 import { useStore } from '@/lib/store';
 import { authStore, supabaseEnabled } from '@/lib/supabase';
 import { stripMarkers } from '@/lib/text';
@@ -19,7 +19,7 @@ export default function CourseView() {
   const nav = useNavigate();
   const toast = useToast();
   const course = useCourse(id);
-  const cards = useCards({ courseId: id });
+  const cards = useCards({ courseId: id, includeArchived: true });
   const online = useOnline();
   const auth = useStore(authStore);
   const [tab, setTab] = useState<Tab>('summary');
@@ -72,6 +72,13 @@ export default function CourseView() {
     }
   };
 
+  const toggleArchive = async () => {
+    const next = !course.archived;
+    await setCourseArchived(course.id, next);
+    toast(next ? 'Cours archivé : ses cartes sont exclues des révisions.' : 'Cours restauré.', 'success');
+    if (next) nav(`/subject/${course.subjectId}`);
+  };
+
   const remove = async () => {
     if (!confirm(`Supprimer « ${course.title} » et ses cartes ?`)) return;
     await deleteCourse(course.id);
@@ -104,15 +111,38 @@ export default function CourseView() {
             <Link to={`/recall/${course.id}`} className="btn-secondary">
               <EyeOff className="h-4 w-4" /> Blur-Recall
             </Link>
+            <Link to={`/game?course=${course.id}`} className="btn-secondary">
+              <Gamepad2 className="h-4 w-4" /> Jouer
+            </Link>
             <Link to={`/audio?course=${course.id}&kind=podcast`} className="btn-secondary">
               <Headphones className="h-4 w-4" /> Écouter
             </Link>
+            <button
+              className="btn-icon"
+              aria-label={course.archived ? 'Restaurer le cours' : 'Archiver le cours'}
+              title={course.archived ? 'Restaurer' : 'Archiver'}
+              onClick={() => void toggleArchive()}
+            >
+              {course.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+            </button>
             <button className="btn-icon hover:!text-bad" aria-label="Supprimer" onClick={() => void remove()}>
               <Trash2 className="h-4 w-4" />
             </button>
           </>
         }
       />
+
+      {course.archived ? (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-sm">
+          <Archive className="h-4 w-4 shrink-0 text-warn" />
+          <span className="min-w-0 flex-1">
+            Ce cours est archivé : ses cartes sont exclues des révisions, de l’accueil et des statistiques.
+          </span>
+          <button className="btn-secondary" onClick={() => void toggleArchive()}>
+            <ArchiveRestore className="h-4 w-4" /> Restaurer
+          </button>
+        </div>
+      ) : null}
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={!canAi || !!progress} onClick={() => void generate()}>

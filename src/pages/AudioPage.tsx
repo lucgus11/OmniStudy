@@ -20,8 +20,8 @@ export default function AudioPage() {
   const courseId = params.get('course') || null;
 
   const subjects = useSubjects();
-  const courses = useCourses();
-  const cards = useCards();
+  const courses = useCourses(undefined, courseId ? 'all' : 'active');
+  const cards = useCards({ includeArchived: !!courseId });
   const settings = useSettings();
   const [run, setRun] = useState(0);
 

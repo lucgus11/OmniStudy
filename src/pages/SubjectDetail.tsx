@@ -1,12 +1,13 @@
-import { ArrowLeft, FileText, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, FileText, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArchivedList } from '@/components/ArchivedList';
 import { QuickStart } from '@/components/QuickStart';
 import { SubjectForm } from '@/components/SubjectForm';
 import { EmptyState, Loading, PageHeader, ProgressBar, useToast } from '@/components/ui';
 import { countdownLabel, daysUntil, formatDate } from '@/lib/date';
 import { useCards, useCourses, useSubject } from '@/lib/hooks';
-import { deleteSubject } from '@/lib/repo';
+import { deleteSubject, setCourseArchived, setSubjectArchived } from '@/lib/repo';
 import { subjectStats } from '@/lib/stats';
 import { excerpt } from '@/lib/text';
 
@@ -15,13 +16,14 @@ export default function SubjectDetail() {
   const nav = useNavigate();
   const toast = useToast();
   const subject = useSubject(id);
-  const courses = useCourses(id);
-  const cards = useCards({ subjectId: id });
+  const courses = useCourses(id, subject?.archived ? 'all' : 'active');
+  const archivedCourses = useCourses(id, 'archived');
+  const cards = useCards({ subjectId: id, includeArchived: !!subject?.archived });
   const [editing, setEditing] = useState(false);
 
   const st = useMemo(() => subjectStats(cards ?? []), [cards]);
 
-  if (subject === undefined || !courses || !cards) return <Loading />;
+  if (subject === undefined || !courses || !archivedCourses || !cards) return <Loading />;
   if (subject === null) {
     return (
       <EmptyState title="Matière introuvable" text="Elle a peut-être été supprimée sur un autre appareil.">
@@ -37,6 +39,13 @@ export default function SubjectDetail() {
     await deleteSubject(subject.id);
     toast('Matière supprimée.', 'success');
     nav('/subjects', { replace: true });
+  };
+
+  const toggleArchive = async () => {
+    const next = !subject.archived;
+    await setSubjectArchived(subject.id, next);
+    toast(next ? 'Matière archivée : exclue des révisions et de l’accueil.' : 'Matière restaurée.', 'success');
+    if (next) nav('/subjects');
   };
 
   return (
@@ -63,12 +72,32 @@ export default function SubjectDetail() {
             <button className="btn-icon" aria-label="Modifier" onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4" />
             </button>
+            <button
+              className="btn-icon"
+              aria-label={subject.archived ? 'Restaurer la matière' : 'Archiver la matière'}
+              title={subject.archived ? 'Restaurer' : 'Archiver'}
+              onClick={() => void toggleArchive()}
+            >
+              {subject.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+            </button>
             <button className="btn-icon hover:!text-bad" aria-label="Supprimer" onClick={() => void remove()}>
               <Trash2 className="h-4 w-4" />
             </button>
           </>
         }
       />
+
+      {subject.archived ? (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-sm">
+          <Archive className="h-4 w-4 shrink-0 text-warn" />
+          <span className="min-w-0 flex-1">
+            Cette matière est archivée : ses cartes sont exclues des révisions, de l’accueil et des statistiques.
+          </span>
+          <button className="btn-secondary" onClick={() => void toggleArchive()}>
+            <ArchiveRestore className="h-4 w-4" /> Restaurer
+          </button>
+        </div>
+      ) : null}
 
       <div className="space-y-6">
         <section className="card-pad grid grid-cols-3 gap-4 text-center">
@@ -87,7 +116,7 @@ export default function SubjectDetail() {
           </div>
         </section>
 
-        <QuickStart compact defaultSubjectId={subject.id} />
+        {!subject.archived && <QuickStart compact defaultSubjectId={subject.id} />}
 
         <section>
           <div className="mb-3 flex items-center justify-between">
@@ -128,6 +157,17 @@ export default function SubjectDetail() {
             </ul>
           )}
         </section>
+
+        {!subject.archived && (
+          <ArchivedList
+            title="Cours archivés"
+            items={archivedCourses.map((c) => ({ id: c.id, label: c.title, to: `/course/${c.id}` }))}
+            onRestore={(cid) => {
+              void setCourseArchived(cid, false);
+              toast('Cours restauré.', 'success');
+            }}
+          />
+        )}
       </div>
 
       {editing && <SubjectForm open onClose={() => setEditing(false)} subject={subject} />}
