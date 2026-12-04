@@ -1,8 +1,8 @@
-import { AudioLines, Brain, EyeOff, Flame, Layers, Play, Zap, Timer, Infinity as InfinityIcon } from 'lucide-react';
+import { AudioLines, Brain, EyeOff, Flame, Gamepad2, Layers, Play, Zap, Timer, Infinity as InfinityIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './ui';
-import { db } from '@/lib/db';
+import { loadCourses } from '@/lib/active';
 import { daysUntil } from '@/lib/date';
 import { useCards, useSubjects } from '@/lib/hooks';
 import { PACE_CONFIG, buildQueue } from '@/lib/srs';
@@ -20,6 +20,7 @@ const FORMATS: { value: SessionMode; label: string; icon: typeof Layers; hint: s
   { value: 'blur', label: 'Blur-Recall', icon: EyeOff, hint: 'Rappel flou' },
   { value: 'podcast', label: 'Podcast', icon: AudioLines, hint: 'Écoute continue' },
   { value: 'voice', label: 'Interro vocale', icon: Brain, hint: 'Questions à voix haute' },
+  { value: 'game', label: 'Jeu', icon: Gamepad2, hint: 'Millionnaire' },
 ];
 
 /** Sélecteur rapide : durée / contexte + format → démarre une session en un clic. */
@@ -56,12 +57,17 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
     if (sid) q.set('subject', sid);
 
     if (format === 'cards') return nav(`/session?${q}`);
+    if (format === 'game') {
+      const g = new URLSearchParams();
+      if (sid) g.set('subject', sid);
+      return nav(`/game?${g}`);
+    }
     if (format === 'podcast' || format === 'voice') {
       q.set('kind', format);
       return nav(`/audio?${q}`);
     }
     // Blur-Recall : cours de la matière dont l'examen est le plus proche
-    const courses = (await db.courses.filter((c) => !c.deleted && (!sid || c.subjectId === sid) && c.content.length > 80).toArray());
+    const courses = (await loadCourses({ subjectId: sid })).filter((c) => c.content.length > 80);
     if (!courses.length) {
       toast("Importe d'abord un cours pour utiliser le Blur-Recall.", 'info');
       return nav('/import');
@@ -106,7 +112,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
         <div className="mt-4 space-y-4">
           <div>
             <span className="label">Format</span>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Format de révision">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Format de révision">
               {FORMATS.map(({ value, label, icon: Icon, hint }) => (
                 <button
                   key={value}
