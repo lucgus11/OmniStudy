@@ -10,6 +10,8 @@ PWA de révision d'examens, **offline-first** : React + Vite + TypeScript + Tail
 - **Plus de questions** : bouton sur la page d'un cours déjà analysé — l'IA génère de nouvelles questions sans répéter les existantes, ta progression est conservée
 - **Révision** : Express (2 min), Focus (10 min), Libre, Urgence J-1 (notions faibles + points critiques). Quand plus rien n'est échu, Express/Focus/Libre passent en révision anticipée (notions les plus fragiles d'abord) ; J-1 propose « Réviser quand même »
 - **Blur-Recall** : termes floutés, clic pour révéler (compté comme indice) ou saisie tolérante aux accents/fautes
+- **Jeu « Millionnaire »** : échelle de 15 questions de plus en plus difficiles tirées de tes cartes (QCM tels quels ; questions ouvertes et associations transformées en QCM avec de vraies réponses du cours comme leurres), jokers 50:50 / Public / Changer, deux paliers garantis, possibilité de se retirer. Chaque réponse alimente la répétition espacée (erreur → À revoir, bonne réponse franche à un QCM → Acquis, sinon Moyen). Minimum 5 questions ; l'échelle s'adapte à la taille du cours
+- **Archivage** : un cours ou une matière entière peut être archivé(e). Ses cartes sont exclues des révisions, du podcast, de l'interro vocale, du jeu, de l'accueil et des statistiques ; cours et progression sont conservés et reviennent à la restauration (sections « Archivés » dans la matière et dans la liste des matières)
 - **Audio** : Podcast (1× / 1,25× / 1,5×…) et Interro vocale (question → compte à rebours silencieux configurable → réponse), hors-ligne via les voix locales
 - **SRS** : À revoir / Moyen / Acquis → réajuste la fréquence (variante SM-2)
 - **Dashboard** : prochains examens, progression, streak, activité 7 jours
@@ -28,6 +30,10 @@ Sans variables Supabase, l'app fonctionne en **mode 100 % local** (pas de compte
 > L'IA passe par `/api/ai` (fonction Vercel). En local, utilise `npx vercel dev` au lieu de `npm run dev` pour l'avoir.
 
 Autres commandes : `npm test` (tests unitaires), `npm run build`.
+
+## Mise à jour depuis une version précédente
+
+Exécute **avant** de déployer le nouveau code `supabase/migrations/002_archive_and_game.sql` (SQL Editor → Run). Sans danger pour l'ancienne version, et idempotent. Sans cette migration, la synchronisation affichera une erreur (colonne `archived` et mode de session `game` inconnus côté Supabase).
 
 ## 1. Supabase
 
