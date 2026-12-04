@@ -29,6 +29,7 @@ create table if not exists public.subjects (
   name        text not null,
   color       text not null default '#5e6ad2',
   exam_date   timestamptz,
+  archived    boolean not null default false,
   created_at  timestamptz not null default now(),
   modified_at timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
@@ -48,6 +49,7 @@ create table if not exists public.courses (
   audio_script     text not null default '',
   ai_status        text not null default 'none' check (ai_status in ('none','pending','done','error')),
   ai_generated_at  timestamptz,
+  archived         boolean not null default false,
   created_at       timestamptz not null default now(),
   modified_at      timestamptz not null default now(),
   updated_at       timestamptz not null default now(),
@@ -86,7 +88,7 @@ create table if not exists public.sessions (
   id           uuid primary key,
   user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
   subject_id   uuid references public.subjects(id) on delete set null,
-  mode         text not null check (mode in ('cards','blur','podcast','voice')),
+  mode         text not null check (mode in ('cards','blur','podcast','voice','game')),
   pace         text not null default 'free' check (pace in ('express','focus','free','urgent')),
   duration_sec integer not null default 0,
   reviewed     integer not null default 0,
@@ -176,3 +178,15 @@ create policy "sessions_owner_all" on public.sessions
 revoke all on public.subjects, public.courses, public.cards, public.sessions from anon;
 grant select, insert, update, delete
   on public.subjects, public.courses, public.cards, public.sessions to authenticated;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  Mises à jour pour les bases DÉJÀ créées (sans effet sur une base neuve)
+--  • archivage des matières et des cours
+--  • nouveau mode de session "game" (jeu Millionnaire)
+-- ═══════════════════════════════════════════════════════════════════════════
+alter table public.subjects add column if not exists archived boolean not null default false;
+alter table public.courses  add column if not exists archived boolean not null default false;
+
+alter table public.sessions drop constraint if exists sessions_mode_check;
+alter table public.sessions add  constraint sessions_mode_check
+  check (mode in ('cards','blur','podcast','voice','game'));
