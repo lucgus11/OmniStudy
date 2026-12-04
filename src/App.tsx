@@ -16,6 +16,7 @@ const Import = lazy(() => import('./pages/Import'));
 const Session = lazy(() => import('./pages/Session'));
 const Recall = lazy(() => import('./pages/Recall'));
 const AudioPage = lazy(() => import('./pages/AudioPage'));
+const Game = lazy(() => import('./pages/Game'));
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           {/* Modes "focus" : plein écran, sans navigation */}
           <Route path="/session" element={<Session />} />
           <Route path="/recall/:courseId" element={<Recall />} />
+          <Route path="/game" element={<Game />} />
 
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
