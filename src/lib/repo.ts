@@ -38,6 +38,7 @@ export async function createSubject(input: { name: string; color?: string; examD
     updatedAt: t,
     dirty: 1,
     deleted: 0,
+    archived: 0,
   });
   requestSync();
   return id;
@@ -48,6 +49,21 @@ export async function updateSubject(
   patch: Partial<Pick<Subject, 'name' | 'color' | 'examDate'>>,
 ): Promise<void> {
   await db.subjects.update(id, { ...patch, ...stamp() });
+  requestSync();
+}
+
+/**
+ * Archive / restaure une matière. Aucune donnée n'est modifiée en cascade :
+ * ses cours et sa progression sont conservés et reviennent tels quels à la restauration.
+ */
+export async function setSubjectArchived(id: string, archived: boolean): Promise<void> {
+  await db.subjects.update(id, { archived: archived ? 1 : 0, ...stamp() });
+  requestSync();
+}
+
+/** Archive / restaure un cours (ses cartes sont exclues des révisions tant qu'il est archivé). */
+export async function setCourseArchived(id: string, archived: boolean): Promise<void> {
+  await db.courses.update(id, { archived: archived ? 1 : 0, ...stamp() });
   requestSync();
 }
 
@@ -85,6 +101,7 @@ export async function createCourse(input: {
     updatedAt: t,
     dirty: 1,
     deleted: 0,
+    archived: 0,
   });
   requestSync();
   return id;

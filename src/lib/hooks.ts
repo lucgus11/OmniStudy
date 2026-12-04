@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { loadCards, loadCourses, loadSubjects, type ArchiveMode, type CardFilter } from './active';
 import { db } from './db';
 import type { Card, Course, StudySession, Subject } from './types';
 
 /** Les hooks renvoient `undefined` pendant le premier chargement IndexedDB. */
 
-export function useSubjects(): Subject[] | undefined {
-  return useLiveQuery(async () => (await db.subjects.filter((s) => !s.deleted).toArray()).sort((a, b) => a.createdAt - b.createdAt), []);
+/** Matières : « actives » par défaut (les archivées sont exclues). */
+export function useSubjects(mode: ArchiveMode = 'active'): Subject[] | undefined {
+  return useLiveQuery(() => loadSubjects(mode), [mode]);
 }
 
 export function useSubject(id?: string | null): Subject | undefined | null {
@@ -18,11 +20,9 @@ export function useSubject(id?: string | null): Subject | undefined | null {
   }, [id]);
 }
 
-export function useCourses(subjectId?: string | null): Course[] | undefined {
-  return useLiveQuery(async () => {
-    const all = subjectId ? await db.courses.where('subjectId').equals(subjectId).toArray() : await db.courses.toArray();
-    return all.filter((c) => !c.deleted).sort((a, b) => b.createdAt - a.createdAt);
-  }, [subjectId]);
+/** Cours : « actifs » par défaut (archivés exclus, ainsi que ceux des matières archivées). */
+export function useCourses(subjectId?: string | null, mode: ArchiveMode = 'active'): Course[] | undefined {
+  return useLiveQuery(() => loadCourses({ subjectId, mode }), [subjectId, mode]);
 }
 
 export function useCourse(id?: string | null): Course | undefined | null {
@@ -33,14 +33,12 @@ export function useCourse(id?: string | null): Course | undefined | null {
   }, [id]);
 }
 
-export function useCards(filter?: { subjectId?: string | null; courseId?: string | null }): Card[] | undefined {
-  return useLiveQuery(async () => {
-    let all: Card[];
-    if (filter?.courseId) all = await db.cards.where('courseId').equals(filter.courseId).toArray();
-    else if (filter?.subjectId) all = await db.cards.where('subjectId').equals(filter.subjectId).toArray();
-    else all = await db.cards.toArray();
-    return all.filter((c) => !c.deleted);
-  }, [filter?.subjectId, filter?.courseId]);
+/** Cartes : seules celles des cours/matières actifs, sauf `includeArchived`. */
+export function useCards(filter?: CardFilter): Card[] | undefined {
+  return useLiveQuery(
+    () => loadCards(filter),
+    [filter?.subjectId, filter?.courseId, filter?.includeArchived],
+  );
 }
 
 export function useSessions(): StudySession[] | undefined {

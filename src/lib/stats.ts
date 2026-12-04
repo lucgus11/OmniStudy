@@ -38,7 +38,7 @@ export function last7Days(
 
 /**
  * Statistiques du jour.
- *  - cards   : cartes/questions notées (modes Cartes & Interro vocale uniquement)
+ *  - cards   : cartes/questions notées (modes Cartes, Interro vocale et Jeu uniquement)
  *  - seconds : temps d'étude total, tous modes confondus (cartes, Blur-Recall, audio)
  */
 export function todayStats(sessions: StudySession[], now = Date.now()) {
@@ -46,7 +46,7 @@ export function todayStats(sessions: StudySession[], now = Date.now()) {
   const today = sessions.filter((s) => dayKey(s.startedAt) === key);
   return {
     sessions: today.length,
-    cards: today.filter((s) => s.mode === 'cards' || s.mode === 'voice').reduce((a, s) => a + s.reviewed, 0),
+    cards: today.filter((s) => s.mode === 'cards' || s.mode === 'voice' || s.mode === 'game').reduce((a, s) => a + s.reviewed, 0),
     seconds: today.reduce((a, s) => a + s.durationSec, 0),
   };
 }

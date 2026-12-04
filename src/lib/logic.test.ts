@@ -60,12 +60,12 @@ describe('files de révision', () => {
 
 describe('stats du jour', () => {
   const now = new Date(2026, 10, 26, 12).getTime();
-  const sess = (mode: 'cards' | 'voice' | 'blur' | 'podcast', reviewed: number, durationSec: number) =>
+  const sess = (mode: 'cards' | 'voice' | 'blur' | 'podcast' | 'game', reviewed: number, durationSec: number) =>
     ({ id: mode, subjectId: null, mode, pace: 'free' as const, durationSec, reviewed, correct: 0, startedAt: now, updatedAt: now, dirty: 0 as const, deleted: 0 as const });
-  it('ne compte comme cartes que les modes cartes et interro vocale', () => {
-    const t = todayStats([sess('cards', 10, 120), sess('voice', 4, 60), sess('blur', 30, 90), sess('podcast', 5, 300)], now);
-    expect(t.cards).toBe(14);
-    expect(t.seconds).toBe(570);
+  it('ne compte comme cartes que les modes cartes, interro vocale et jeu', () => {
+    const t = todayStats([sess('cards', 10, 120), sess('voice', 4, 60), sess('blur', 30, 90), sess('podcast', 5, 300), sess('game', 6, 200)], now);
+    expect(t.cards).toBe(20);
+    expect(t.seconds).toBe(770);
   });
   it('graphique en secondes d’étude', () => {
     const w = last7Days([sess('podcast', 5, 300)], now);

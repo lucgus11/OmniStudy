@@ -22,6 +22,11 @@ export class OmniDB extends Dexie {
       sessions: 'id, subjectId, startedAt, dirty, deleted, updatedAt',
       meta: 'key',
     });
+    // v2 : index sur `archived` (lecture rapide des contenus archivés, sans scanner les cours volumineux)
+    this.version(2).stores({
+      subjects: 'id, archived, dirty, deleted, updatedAt',
+      courses: 'id, subjectId, archived, dirty, deleted, updatedAt',
+    });
   }
 }
 

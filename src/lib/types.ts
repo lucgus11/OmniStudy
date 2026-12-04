@@ -4,7 +4,7 @@ export type CardType = 'qcm' | 'tf' | 'open' | 'match';
 export type Grade = 0 | 1 | 2;
 export type Mastery = 0 | 1 | 2;
 export type AiStatus = 'none' | 'pending' | 'done' | 'error';
-export type SessionMode = 'cards' | 'blur' | 'podcast' | 'voice';
+export type SessionMode = 'cards' | 'blur' | 'podcast' | 'voice' | 'game';
 /** Durée / contexte de la session */
 export type Pace = 'express' | 'focus' | 'free' | 'urgent';
 
@@ -25,6 +25,8 @@ export interface Subject extends SyncMeta {
   /** midi local du jour de l'examen (ms) */
   examDate: number | null;
   createdAt: number;
+  /** 1 = archivée : exclue des révisions, de l'accueil et des statistiques (absent sur les anciennes données) */
+  archived?: 0 | 1;
 }
 
 export interface Keyword {
@@ -46,6 +48,8 @@ export interface Course extends SyncMeta {
   aiStatus: AiStatus;
   aiGeneratedAt: number | null;
   createdAt: number;
+  /** 1 = archivé : ses cartes sont exclues des révisions et des statistiques (absent sur les anciennes données) */
+  archived?: 0 | 1;
 }
 
 export interface MatchPair {
