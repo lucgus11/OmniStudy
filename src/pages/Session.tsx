@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CardView } from '@/components/CardView';
 import { Loading, ProgressBar } from '@/components/ui';
 import { loadCards } from '@/lib/active';
+import { commonCardSubject, readScope } from '@/lib/scope';
 import { formatClock, formatDuration } from '@/lib/date';
 import { useTick } from '@/lib/hooks';
 import { gradeCard, recordSession } from '@/lib/repo';
@@ -49,8 +50,12 @@ export default function Session() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const pace = (['express', 'focus', 'free', 'urgent'].includes(params.get('pace') ?? '') ? params.get('pace') : 'express') as Pace;
-  const subjectId = params.get('subject');
-  const courseId = params.get('course');
+  const scopeStr = params.toString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scope = useMemo(() => readScope(params), [scopeStr]);
+  const courseIdsKey = scope.courseIds.join(',');
+  const [recSubject, setRecSubject] = useState<string | null>(scope.subjectId);
+  const subjectId = recSubject;
   const force = params.get('force') === '1';
 
   const [queue, setQueue] = useState<Card[] | null>(null);
@@ -66,13 +71,18 @@ export default function Session() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const cards = await loadCards({ subjectId, courseId, includeArchived: !!courseId });
-      if (alive) setQueue(buildQueue(cards, { pace, subjectId, courseId, force }));
+      const explicit = scope.courseIds.length > 0;
+      const cards = await loadCards({ subjectId: scope.subjectId, courseIds: scope.courseIds, includeArchived: explicit });
+      if (!alive) return;
+      const q = buildQueue(cards, { pace, subjectId: scope.subjectId, courseIds: scope.courseIds, force });
+      setRecSubject(scope.subjectId ?? (explicit ? commonCardSubject(q) : null));
+      setQueue(q);
     })();
     return () => {
       alive = false;
     };
-  }, [pace, subjectId, courseId, force]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pace, scope.subjectId, courseIdsKey, force]);
 
   const limit = PACE_CONFIG[pace].seconds;
   useTick(1000, !done && !!queue?.length);

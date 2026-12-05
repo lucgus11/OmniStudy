@@ -1,8 +1,9 @@
 import { Flag, Lock, Shuffle, Trophy, Users, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loading } from '@/components/ui';
 import { loadCards } from '@/lib/active';
+import { commonCardSubject, readScope } from '@/lib/scope';
 import {
   buildGame,
   fiftyFifty,
@@ -71,8 +72,11 @@ function Ladder({ ladder, checkpoints, level }: { ladder: number[]; checkpoints:
 export default function Game() {
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const subjectId = params.get('subject');
-  const courseId = params.get('course');
+  const scopeStr = params.toString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scope = useMemo(() => readScope(params), [scopeStr]);
+  const courseIdsKey = scope.courseIds.join(',');
+  const [subjectId, setSubjectId] = useState<string | null>(scope.subjectId);
 
   const [cards, setCards] = useState<Card[] | null>(null);
   const [setup, setSetup] = useState<GameSetup | null>(null);
@@ -134,15 +138,18 @@ export default function Game() {
 
   useEffect(() => {
     let alive = true;
-    void loadCards({ subjectId, courseId, includeArchived: !!courseId }).then((list) => {
+    const explicit = scope.courseIds.length > 0;
+    void loadCards({ subjectId: scope.subjectId, courseIds: scope.courseIds, includeArchived: explicit }).then((list) => {
       if (!alive) return;
+      setSubjectId(scope.subjectId ?? (explicit ? commonCardSubject(list) : null));
       setCards(list);
       start(list);
     });
     return () => {
       alive = false;
     };
-  }, [subjectId, courseId, start]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope.subjectId, courseIdsKey, start]);
 
   const current: GameQuestion | undefined = questions[level];
   const ladder = setup?.ladder ?? [];

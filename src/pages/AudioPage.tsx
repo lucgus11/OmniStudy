@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PodcastPlayer, type Track } from '@/components/PodcastPlayer';
 import { VoiceQuiz } from '@/components/VoiceQuiz';
 import { Loading, PageHeader, Segmented } from '@/components/ui';
-import { useCards, useCourses, useSubjects } from '@/lib/hooks';
+import { CoursePicker } from '@/components/CoursePicker';
+import { useCards, useCourses } from '@/lib/hooks';
+import { commonSubjectId, readScope, scopeKey, writeScope } from '@/lib/scope';
 import { PACE_CONFIG, buildQueue } from '@/lib/srs';
 import { settingsStore, updateSettings, useSettings } from '@/lib/settings';
 import { mdToSpeech } from '@/lib/text';
@@ -16,12 +18,14 @@ export default function AudioPage() {
   const [params, setParams] = useSearchParams();
   const kind: Kind = params.get('kind') === 'voice' ? 'voice' : 'podcast';
   const pace = (['express', 'focus', 'free', 'urgent'].includes(params.get('pace') ?? '') ? params.get('pace') : 'free') as Pace;
-  const subjectId = params.get('subject') || null;
-  const courseId = params.get('course') || null;
+  const scopeStr = params.toString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scope = useMemo(() => readScope(params), [scopeStr]);
+  const explicit = scope.courseIds.length > 0;
+  const idsKey = scope.courseIds.join(',');
 
-  const subjects = useSubjects();
-  const courses = useCourses(undefined, courseId ? 'all' : 'active');
-  const cards = useCards({ includeArchived: !!courseId });
+  const courses = useCourses(undefined, explicit ? 'all' : 'active');
+  const cards = useCards({ includeArchived: explicit });
   const settings = useSettings();
   const [run, setRun] = useState(0);
 
@@ -36,7 +40,7 @@ export default function AudioPage() {
   const tracks = useMemo<Track[]>(() => {
     if (!courses) return [];
     return courses
-      .filter((c) => (!courseId || c.id === courseId) && (!subjectId || c.subjectId === subjectId))
+      .filter((c) => (explicit ? scope.courseIds.includes(c.id) : !scope.subjectId || c.subjectId === scope.subjectId))
       .map((c) => ({
         id: c.id,
         title: c.title,
@@ -45,15 +49,19 @@ export default function AudioPage() {
         text: c.audioScript || (c.summary ? mdToSpeech(c.summary) : mdToSpeech(c.content.slice(0, 6000))),
       }))
       .filter((t) => t.text.length > 40);
-  }, [courses, courseId, subjectId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courses, idsKey, scope.subjectId]);
 
   const queue = useMemo(
-    () => (cards ? buildQueue(cards, { pace, subjectId, courseId }) : []),
+    () => (cards ? buildQueue(cards, { pace, subjectId: scope.subjectId, courseIds: scope.courseIds }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cards === undefined, pace, subjectId, courseId, run],
+    [cards === undefined, pace, scope.subjectId, idsKey, run],
   );
 
-  if (!subjects || !courses || !cards) return <Loading />;
+  const subjectId = scope.subjectId ?? (explicit && courses ? commonSubjectId(courses, scope.courseIds) : null);
+  const sKey = scopeKey(scope);
+
+  if (!courses || !cards) return <Loading />;
 
   return (
     <>
@@ -68,26 +76,17 @@ export default function AudioPage() {
             { value: 'voice', label: 'Interro vocale' },
           ]}
         />
-        <select
-          className="input !w-auto"
-          value={subjectId ?? ''}
-          onChange={(e) => {
-            const n = new URLSearchParams(params);
-            n.delete('course');
-            if (e.target.value) n.set('subject', e.target.value);
-            else n.delete('subject');
-            setParams(n, { replace: true });
-            setRun((x) => x + 1);
-          }}
-          aria-label="Matière"
-        >
-          <option value="">Toutes les matières</option>
-          {subjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-full sm:w-72">
+          <CoursePicker
+            id="audio-courses"
+            label="Cours"
+            value={scope.courseIds}
+            onChange={(ids) => {
+              setParams(writeScope(new URLSearchParams(params), { courseIds: ids }), { replace: true });
+              setRun((x) => x + 1);
+            }}
+          />
+        </div>
         <select className="input !w-auto" value={pace} onChange={(e) => setParam('pace', e.target.value)} aria-label="Durée">
           {(Object.keys(PACE_CONFIG) as Pace[]).map((p) => (
             <option key={p} value={p}>
@@ -99,7 +98,7 @@ export default function AudioPage() {
 
       {kind === 'podcast' ? (
         <PodcastPlayer
-          key={`${subjectId}-${courseId}-${pace}-${run}`}
+          key={`${sKey}-${pace}-${run}`}
           tracks={tracks}
           budgetSec={PACE_CONFIG[pace].seconds}
           pace={pace}
@@ -107,7 +106,7 @@ export default function AudioPage() {
         />
       ) : (
         <>
-          <VoiceQuiz key={`${subjectId}-${courseId}-${pace}-${run}`} cards={queue} pace={pace} subjectId={subjectId} />
+          <VoiceQuiz key={`${sKey}-${pace}-${run}`} cards={queue} pace={pace} subjectId={subjectId} />
           <div className="card-pad mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
             <label className="flex items-center gap-2">
               <span className="text-muted">Réflexion</span>
