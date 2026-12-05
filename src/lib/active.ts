@@ -53,12 +53,16 @@ export function isCardActive(card: Pick<Card, 'deleted' | 'courseId' | 'subjectI
 export interface CardFilter {
   subjectId?: string | null;
   courseId?: string | null;
+  /** plusieurs cours à la fois (prioritaire sur subjectId) */
+  courseIds?: string[];
   /** inclure les cours / matières archivés (ex. cours ouvert explicitement) */
   includeArchived?: boolean;
 }
 
 export async function loadCards(f: CardFilter = {}): Promise<Card[]> {
-  const base = f.courseId
+  const base = f.courseIds?.length
+    ? await db.cards.where('courseId').anyOf(f.courseIds).toArray()
+    : f.courseId
     ? await db.cards.where('courseId').equals(f.courseId).toArray()
     : f.subjectId
       ? await db.cards.where('subjectId').equals(f.subjectId).toArray()

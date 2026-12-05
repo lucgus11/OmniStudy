@@ -37,7 +37,7 @@ export function useCourse(id?: string | null): Course | undefined | null {
 export function useCards(filter?: CardFilter): Card[] | undefined {
   return useLiveQuery(
     () => loadCards(filter),
-    [filter?.subjectId, filter?.courseId, filter?.includeArchived],
+    [filter?.subjectId, filter?.courseId, filter?.courseIds?.join(','), filter?.includeArchived],
   );
 }
 

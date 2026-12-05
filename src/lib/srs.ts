@@ -88,6 +88,7 @@ export function buildQueue(
     pace: Pace;
     subjectId?: string | null;
     courseId?: string | null;
+    courseIds?: string[];
     now?: number;
     /** Urgence J-1 : si plus aucun point faible/critique, révise quand même toutes les cartes. */
     force?: boolean;
@@ -97,8 +98,9 @@ export function buildQueue(
   let pool = cards.filter(
     (c) =>
       !c.deleted &&
-      (!opts.subjectId || c.subjectId === opts.subjectId) &&
-      (!opts.courseId || c.courseId === opts.courseId),
+      (opts.courseIds?.length
+        ? opts.courseIds.includes(c.courseId)
+        : (!opts.subjectId || c.subjectId === opts.subjectId) && (!opts.courseId || c.courseId === opts.courseId)),
   );
   const max = PACE_CONFIG[opts.pace].maxCards;
 
