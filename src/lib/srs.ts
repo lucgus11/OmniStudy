@@ -82,6 +82,19 @@ export const PACE_CONFIG: Record<Pace, { label: string; hint: string; maxCards: 
   urgent: { label: 'Urgence J-1', hint: 'points faibles & critiques', maxCards: 80, seconds: null },
 };
 
+/** Mélange équitable : un tour de chaque cours à la fois, l'ordre de priorité de chaque cours est conservé. */
+export function balanceByCourse<T extends { courseId: string }>(list: T[], max: number): T[] {
+  const groups = new Map<string, T[]>();
+  for (const c of list) (groups.get(c.courseId) ?? groups.set(c.courseId, []).get(c.courseId)!).push(c);
+  if (groups.size <= 1) return list.slice(0, max);
+  const lists = shuffle([...groups.values()]);
+  const out: T[] = [];
+  for (let i = 0; out.length < max && out.length < list.length; i++) {
+    for (const g of lists) if (i < g.length && out.length < max) out.push(g[i]);
+  }
+  return out;
+}
+
 export function buildQueue(
   cards: Card[],
   opts: {
@@ -109,14 +122,13 @@ export function buildQueue(
     // (sauf si l'utilisateur force : on révise alors tout, les plus fragiles d'abord)
     const strict = pool.filter((c) => isWeak(c) || c.critical);
     pool = strict.length || !opts.force ? strict : pool;
-    return pool
-      .sort((a, b) => {
-        const wa = (a.critical && isWeak(a) ? 0 : 1) - (b.critical && isWeak(b) ? 0 : 1);
-        if (wa) return wa;
-        if (a.mastery !== b.mastery) return a.mastery - b.mastery;
-        return a.dueAt - b.dueAt;
-      })
-      .slice(0, max);
+    pool.sort((a, b) => {
+      const wa = (a.critical && isWeak(a) ? 0 : 1) - (b.critical && isWeak(b) ? 0 : 1);
+      if (wa) return wa;
+      if (a.mastery !== b.mastery) return a.mastery - b.mastery;
+      return a.dueAt - b.dueAt;
+    });
+    return balanceByCourse(pool, max);
   }
 
   const due = pool.filter((c) => !isNew(c) && isDue(c, now)).sort((a, b) => a.dueAt - b.dueAt);
@@ -130,7 +142,7 @@ export function buildQueue(
       .sort((a, b) => a.mastery - b.mastery || a.dueAt - b.dueAt);
     queue.push(...ahead);
   }
-  return queue.slice(0, max);
+  return balanceByCourse(queue, max);
 }
 
 /** Progression pondérée d'un ensemble de cartes (0..1). */

@@ -44,3 +44,13 @@ describe('scope', () => {
     expect(ids({ subjectId: 's' })).toEqual(['1', '2']);
   });
 });
+
+describe('équilibrage entre cours', () => {
+  it('un gros cours ne monopolise pas la session', () => {
+    const big = Array.from({ length: 20 }, (_, i) => card('b' + i, 'big', 's'));
+    const small = [card('s0', 'small', 't'), card('s1', 'small', 't')];
+    const q = buildQueue([...big, ...small], { pace: 'express' });
+    expect(q.filter((c) => c.courseId === 'small').length).toBe(2);
+    expect(q.length).toBeLessThanOrEqual(12);
+  });
+});
