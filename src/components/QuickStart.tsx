@@ -1,10 +1,12 @@
 import { AudioLines, Brain, EyeOff, Flame, Gamepad2, Layers, Play, Zap, Timer, Infinity as InfinityIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './ui';
 import { loadCourses } from '@/lib/active';
 import { daysUntil } from '@/lib/date';
-import { useCards, useSubjects } from '@/lib/hooks';
+import { CoursePicker } from './CoursePicker';
+import { useCards, useCourses, useSubjects } from '@/lib/hooks';
+import { writeScope } from '@/lib/scope';
 import { PACE_CONFIG, buildQueue } from '@/lib/srs';
 import type { Pace, SessionMode } from '@/lib/types';
 
@@ -29,6 +31,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
   const toast = useToast();
   const subjects = useSubjects();
   const cards = useCards();
+  const allCourses = useCourses();
 
   // Examen dans ≤ 1 jour → on propose directement le mode urgence
   const urgentSuggested = useMemo(
@@ -38,7 +41,8 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
 
   const [pace, setPace] = useState<Pace>('express');
   const [format, setFormat] = useState<SessionMode>('cards');
-  const [subjectId, setSubjectId] = useState<string>(defaultSubjectId ?? '');
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const seeded = useRef(false);
   const [touched, setTouched] = useState(false);
   const [showOptions, setShowOptions] = useState(!compact);
 
@@ -46,28 +50,36 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
     if (urgentSuggested && !touched) setPace('urgent');
   }, [urgentSuggested, touched]);
 
+  // Matière ouverte depuis sa page : on présélectionne ses cours (une seule fois)
+  useEffect(() => {
+    if (seeded.current || !allCourses) return;
+    seeded.current = true;
+    if (defaultSubjectId) setCourseIds(allCourses.filter((c) => c.subjectId === defaultSubjectId).map((c) => c.id));
+  }, [allCourses, defaultSubjectId]);
+
+  const existing = useMemo(() => {
+    const ids = new Set((allCourses ?? []).map((c) => c.id));
+    return courseIds.filter((id) => ids.has(id));
+  }, [courseIds, allCourses]);
+
   const available = useMemo(
-    () => (cards ? buildQueue(cards, { pace, subjectId: subjectId || null }).length : 0),
-    [cards, pace, subjectId],
+    () => (cards ? buildQueue(cards, { pace, courseIds: existing }).length : 0),
+    [cards, pace, existing],
   );
 
   const start = async () => {
-    const sid = subjectId || null;
-    const q = new URLSearchParams({ pace });
-    if (sid) q.set('subject', sid);
+    const q = writeScope(new URLSearchParams({ pace }), { courseIds: existing });
 
     if (format === 'cards') return nav(`/session?${q}`);
     if (format === 'game') {
-      const g = new URLSearchParams();
-      if (sid) g.set('subject', sid);
-      return nav(`/game?${g}`);
+      return nav(`/game?${writeScope(new URLSearchParams(), { courseIds: existing })}`);
     }
     if (format === 'podcast' || format === 'voice') {
       q.set('kind', format);
       return nav(`/audio?${q}`);
     }
     // Blur-Recall : cours de la matière dont l'examen est le plus proche
-    const courses = (await loadCourses({ subjectId: sid })).filter((c) => c.content.length > 80);
+    const courses = (await loadCourses()).filter((c) => c.content.length > 80 && (!existing.length || existing.includes(c.id)));
     if (!courses.length) {
       toast("Importe d'abord un cours pour utiliser le Blur-Recall.", 'info');
       return nav('/import');
@@ -129,19 +141,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
               ))}
             </div>
           </div>
-          <div>
-            <label className="label" htmlFor="qs-subject">
-              Matière
-            </label>
-            <select id="qs-subject" className="input" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-              <option value="">Toutes les matières</option>
-              {subjects?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CoursePicker id="qs-courses" value={courseIds} onChange={setCourseIds} label="Cours" />
         </div>
       )}
 
@@ -151,12 +151,12 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
         </button>
         {format === 'cards' && (
           <span className="text-sm text-muted">
-            {available > 0 ? `${available} carte${available > 1 ? 's' : ''} prête${available > 1 ? 's' : ''}` : 'Aucune carte pour ce filtre'}
+            {available > 0 ? `${available} carte${available > 1 ? 's' : ''} prête${available > 1 ? 's' : ''}` : 'Aucune carte pour cette sélection'}
           </span>
         )}
         {compact && (
           <button className="btn-ghost ml-auto" onClick={() => setShowOptions((v) => !v)}>
-            {showOptions ? 'Moins d’options' : 'Format & matière'}
+            {showOptions ? 'Moins d’options' : 'Format & cours'}
           </button>
         )}
       </div>
