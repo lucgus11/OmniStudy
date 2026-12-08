@@ -241,6 +241,42 @@ export async function gradeCard(cardId: string, grade: Grade): Promise<Card | un
   return { ...card, ...next };
 }
 
+/** Crée une carte à la main (conservée lors d'une régénération IA : origin « manual »). */
+export async function createCard(courseId: string, n: NewCard): Promise<Card> {
+  const course = await db.courses.get(courseId);
+  if (!course || course.deleted) throw new Error('Cours introuvable');
+  const card: Card = { ...toCard(courseId, course.subjectId, n, Date.now()), origin: 'manual' };
+  await db.cards.add(card);
+  requestSync();
+  return card;
+}
+
+/**
+ * Modifie une carte. Si le contenu change, la progression est conservée ;
+ * la carte devient « manual » (donc protégée d'une régénération IA) et n'est plus « à corriger ».
+ */
+export async function updateCardContent(id: string, n: NewCard): Promise<void> {
+  await db.cards.update(id, {
+    type: n.type,
+    question: n.question,
+    options: n.options ?? [],
+    pairs: n.pairs ?? [],
+    answer: n.answer,
+    explanation: n.explanation,
+    critical: n.critical,
+    origin: 'manual',
+    flagged: 0,
+    ...stamp(),
+  });
+  requestSync();
+}
+
+/** Signale / dé-signale une carte « à corriger ». */
+export async function setCardFlag(id: string, flagged: boolean): Promise<void> {
+  await db.cards.update(id, { flagged: flagged ? 1 : 0, ...stamp() });
+  requestSync();
+}
+
 export async function deleteCard(id: string): Promise<void> {
   await db.cards.update(id, { deleted: 1, ...stamp() });
   requestSync();

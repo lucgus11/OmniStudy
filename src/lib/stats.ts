@@ -61,3 +61,42 @@ export function subjectStats(cards: Card[], now = Date.now()) {
     progress: masteryScore(live),
   };
 }
+
+// ── Statistiques par cours & points faibles ─────────────────────────────────
+export interface CourseStat {
+  courseId: string;
+  total: number;
+  learned: number; // Acquis
+  medium: number; // Moyen
+  weak: number; // À revoir / nouvelles
+  /** nombre de cartes jamais révisées */
+  fresh: number;
+  /** total des oublis (À revoir) */
+  lapses: number;
+  /** progression pondérée 0..1 */
+  score: number;
+}
+
+export function courseStats(cards: Card[], courseIds: string[]): CourseStat[] {
+  return courseIds.map((courseId) => {
+    const list = cards.filter((c) => c.courseId === courseId && !c.deleted);
+    return {
+      courseId,
+      total: list.length,
+      learned: list.filter((c) => c.mastery === 2).length,
+      medium: list.filter((c) => c.mastery === 1).length,
+      weak: list.filter((c) => c.mastery === 0).length,
+      fresh: list.filter((c) => c.lastReviewedAt == null).length,
+      lapses: list.reduce((a, c) => a + c.lapses, 0),
+      score: masteryScore(list),
+    };
+  });
+}
+
+/** Les cartes les plus ratées : plus d'oublis d'abord, puis les moins maîtrisées. */
+export function weakCards(cards: Card[], limit = 20): Card[] {
+  return cards
+    .filter((c) => !c.deleted && c.lapses > 0)
+    .sort((a, b) => b.lapses - a.lapses || a.mastery - b.mastery || a.dueAt - b.dueAt)
+    .slice(0, limit);
+}

@@ -72,6 +72,8 @@ export interface Card extends SyncMeta {
   explanation: string;
   critical: boolean;
   origin: 'ai' | 'manual';
+  /** 1 = signalée « à corriger » (floue ou erreur de l'IA) ; absent sur les anciennes données */
+  flagged?: 0 | 1;
   // ── état SRS ──
   ease: number;
   intervalDays: number;
