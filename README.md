@@ -13,6 +13,11 @@ PWA de révision d'examens, **offline-first** : React + Vite + TypeScript + Tail
 - **Jeu « Millionnaire »** : échelle de 15 questions de plus en plus difficiles tirées de tes cartes (QCM tels quels ; questions ouvertes et associations transformées en QCM avec de vraies réponses du cours comme leurres), jokers 50:50 / Public / Changer, deux paliers garantis, possibilité de se retirer. Chaque réponse alimente la répétition espacée (erreur → À revoir, bonne réponse franche à un QCM → Acquis, sinon Moyen). Minimum 5 questions ; l'échelle s'adapte à la taille du cours
 - **Archivage** : un cours ou une matière entière peut être archivé(e). Ses cartes sont exclues des révisions, du podcast, de l'interro vocale, du jeu, de l'accueil et des statistiques ; cours et progression sont conservés et reviennent à la restauration (sections « Archivés » dans la matière et dans la liste des matières)
 - **Plusieurs cours à la fois** : dans « Que veux-tu faire ? » et sur la page Audio, un sélecteur permet de cocher un ou plusieurs cours (groupés par matière ; cocher l'en-tête d'une matière coche tous ses cours ; aucune case = tous les cours). Valable pour Cartes & quiz, Podcast, Interro vocale, Jeu, et Blur-Recall (un cours tiré parmi ceux cochés). Lien direct : `/session?courses=id1,id2` (les anciens `?course=` et `?subject=` restent valides)
+- **Cartes perso** : dans l'onglet Quiz d'un cours, « Ajouter une carte » (QCM, Vrai/Faux, ouverte, association) et crayon pour modifier n'importe quelle carte. Une carte créée ou modifiée à la main est conservée quand tu régénères le cours avec l'IA
+- **Signalement** : bouton « Signaler » pendant la révision (ou drapeau dans le cours) pour marquer une question floue ou fausse ; filtre « À corriger » dans l'onglet Quiz
+- **Statistiques** (`/stats`) : progression par cours et « Points faibles » (les 20 cartes les plus ratées, avec un bouton pour les réviser d'un coup)
+- **Dictée vocale** : micro à côté de la réponse des questions ouvertes (Chrome, Edge, Safari ; nécessite une connexion, le navigateur envoie l'audio à son service de reconnaissance)
+- **Recherche** (`/search`) : cours, questions/réponses et glossaire, sans tenir compte des accents ni des majuscules (cours archivés exclus)
 - **Audio** : Podcast (1× / 1,25× / 1,5×…) et Interro vocale (question → compte à rebours silencieux configurable → réponse), hors-ligne via les voix locales
 - **SRS** : À revoir / Moyen / Acquis → réajuste la fréquence (variante SM-2)
 - **Dashboard** : prochains examens, progression, streak, activité 7 jours
@@ -34,7 +39,7 @@ Autres commandes : `npm test` (tests unitaires), `npm run build`.
 
 ## Mise à jour depuis une version précédente
 
-Exécute **avant** de déployer le nouveau code `supabase/migrations/002_archive_and_game.sql` (SQL Editor → Run). Sans danger pour l'ancienne version, et idempotent. Sans cette migration, la synchronisation affichera une erreur (colonne `archived` et mode de session `game` inconnus côté Supabase).
+Exécute **avant** de déployer le nouveau code, dans l'ordre, `supabase/migrations/002_archive_and_game.sql` (si pas déjà fait) puis `supabase/migrations/003_card_flag.sql` (colonne `flagged` des cartes) (SQL Editor → Run). Sans danger pour l'ancienne version, et idempotent. Sans cette migration, la synchronisation affichera une erreur (colonne `archived` et mode de session `game` inconnus côté Supabase).
 
 ## 1. Supabase
 
