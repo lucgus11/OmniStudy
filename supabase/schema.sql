@@ -70,6 +70,7 @@ create table if not exists public.cards (
   explanation      text not null default '',
   critical         boolean not null default false,
   origin           text not null default 'ai' check (origin in ('ai','manual')),
+  flagged          boolean not null default false,   -- carte signalée « à corriger »
   ease             real not null default 2.5,
   interval_days    real not null default 0,
   due_at           timestamptz not null default now(),
@@ -186,6 +187,7 @@ grant select, insert, update, delete
 -- ═══════════════════════════════════════════════════════════════════════════
 alter table public.subjects add column if not exists archived boolean not null default false;
 alter table public.courses  add column if not exists archived boolean not null default false;
+alter table public.cards    add column if not exists flagged  boolean not null default false;
 
 alter table public.sessions drop constraint if exists sessions_mode_check;
 alter table public.sessions add  constraint sessions_mode_check
