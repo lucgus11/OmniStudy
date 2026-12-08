@@ -1,5 +1,5 @@
-import { Download, GraduationCap, Headphones, House, Library, Moon, Settings, Sun } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { BarChart3, Download, GraduationCap, Headphones, House, Library, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { SyncBadge } from './SyncBadge';
 import { promptInstall, useInstall } from '@/lib/install';
 import { updateSettings, useSettings } from '@/lib/settings';
@@ -10,6 +10,12 @@ const NAV = [
   { to: '/study', label: 'Réviser', icon: GraduationCap, end: false },
   { to: '/audio', label: 'Audio', icon: Headphones, end: false },
   { to: '/settings', label: 'Réglages', icon: Settings, end: false },
+];
+
+/** Entrées supplémentaires (barre latérale desktop) */
+const EXTRA = [
+  { to: '/search', label: 'Recherche', icon: Search, end: false },
+  { to: '/stats', label: 'Statistiques', icon: BarChart3, end: false },
 ];
 
 function Brand() {
@@ -44,7 +50,7 @@ export function Layout() {
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 md:flex">
         <Brand />
         <nav className="mt-6 flex flex-1 flex-col gap-0.5" aria-label="Navigation principale">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {[...NAV.slice(0, 4), ...EXTRA, NAV[4]].map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -78,6 +84,11 @@ export function Layout() {
         <div className="safe-top sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-2 backdrop-blur md:hidden">
           <Brand />
           <div className="flex items-center gap-1">
+            {EXTRA.map(({ to, label, icon: Icon }) => (
+              <Link key={to} to={to} className="btn-icon" aria-label={label} title={label}>
+                <Icon className="h-4 w-4" />
+              </Link>
+            ))}
             <SyncBadge compact />
             <ThemeToggle />
           </div>

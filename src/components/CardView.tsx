@@ -1,5 +1,6 @@
-import { AlertTriangle, Check, Eye, X } from 'lucide-react';
+import { AlertTriangle, Check, Eye, Flag, Mic, MicOff, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDictation } from '@/lib/dictation';
 import { isCloseEnough, shuffle } from '@/lib/text';
 import type { Card, Grade, MatchPair } from '@/lib/types';
 
@@ -91,7 +92,24 @@ function MatchGame({ pairs, onDone }: { pairs: MatchPair[]; onDone: (errors: num
  * puis propose la notation SRS (raccourcis clavier 1 / 2 / 3).
  * À monter avec `key={card.id}` pour réinitialiser l'état entre deux cartes.
  */
-export function CardView({ card, onGrade }: { card: Card; onGrade: (grade: Grade, correct: boolean | null) => void }) {
+export function CardView({
+  card,
+  onGrade,
+  onFlag,
+}: {
+  card: Card;
+  onGrade: (grade: Grade, correct: boolean | null) => void;
+  /** si fourni, affiche le bouton « Signaler à corriger » */
+  onFlag?: (flagged: boolean) => void;
+}) {
+  const [flagged, setFlagged] = useState(!!card.flagged);
+  const dictBase = useRef('');
+  const dict = useDictation((text) => setTyped(dictBase.current ? `${dictBase.current} ${text}` : text));
+  const toggleDictation = () => {
+    if (dict.listening) return dict.stop();
+    dictBase.current = typed.trim();
+    dict.start();
+  };
   const [picked, setPicked] = useState<string | null>(null); // QCM / VF
   const [typed, setTyped] = useState('');
   const [revealed, setRevealed] = useState(false); // question ouverte
@@ -124,6 +142,12 @@ export function CardView({ card, onGrade }: { card: Card; onGrade: (grade: Grade
           ? 0
           : null;
 
+  const { stop: stopDictation } = dict;
+  const reveal = useCallback(() => {
+    stopDictation();
+    setRevealed(true);
+  }, [stopDictation]);
+
   const choose = useCallback(
     (v: string) => {
       if (picked === null) setPicked(v);
@@ -149,12 +173,12 @@ export function CardView({ card, onGrade }: { card: Card; onGrade: (grade: Grade
         if (e.key === '2' || e.key.toLowerCase() === 'f') choose('Faux');
       } else if (card.type === 'open' && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        setRevealed(true);
+        reveal();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [answered, card, choose, correct, onGrade]);
+  }, [answered, card, choose, correct, onGrade, reveal]);
 
   const optionClass = (opt: string) => {
     const base =
@@ -175,6 +199,22 @@ export function CardView({ card, onGrade }: { card: Card; onGrade: (grade: Grade
           </span>
         )}
         {card.lapses > 0 && <span className="chip">{card.lapses} oubli{card.lapses > 1 ? 's' : ''}</span>}
+        {onFlag && (
+          <button
+            type="button"
+            className={`btn-ghost ml-auto !px-2 !py-1 text-xs ${flagged ? '!text-warn' : ''}`}
+            aria-pressed={flagged}
+            aria-label={flagged ? 'Retirer le signalement' : 'Signaler cette carte à corriger'}
+            title={flagged ? 'Signalée — à corriger dans le cours' : 'Question floue ou erreur ? Signale-la'}
+            onClick={() => {
+              setFlagged(!flagged);
+              onFlag(!flagged);
+            }}
+          >
+            <Flag className="h-3.5 w-3.5" fill={flagged ? 'currentColor' : 'none'} />
+            {flagged ? 'À corriger' : 'Signaler'}
+          </button>
+        )}
       </div>
 
       <h2 className="text-lg font-medium leading-snug sm:text-xl">{card.question}</h2>
@@ -209,16 +249,35 @@ export function CardView({ card, onGrade }: { card: Card; onGrade: (grade: Grade
           <div className="space-y-3">
             {!revealed && (
               <>
-                <input
-                  ref={inputRef}
-                  className="input"
-                  placeholder="Ta réponse (facultatif) — Entrée pour vérifier"
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && setRevealed(true)}
-                  autoComplete="off"
-                />
-                <button className="btn-secondary" onClick={() => setRevealed(true)}>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={inputRef}
+                    className="input"
+                    placeholder={dict.listening ? 'Je t’écoute…' : 'Ta réponse (facultatif) — Entrée pour vérifier'}
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && reveal()}
+                    autoComplete="off"
+                  />
+                  {dict.supported && (
+                    <button
+                      type="button"
+                      className={`btn-icon shrink-0 ${dict.listening ? '!bg-bad/15 !text-bad' : ''}`}
+                      aria-label={dict.listening ? 'Arrêter la dictée' : 'Dicter ma réponse'}
+                      aria-pressed={dict.listening}
+                      title="Dicter la réponse (nécessite une connexion)"
+                      onClick={toggleDictation}
+                    >
+                      {dict.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  )}
+                </div>
+                {dict.error && (
+                  <p role="status" className="text-xs text-bad">
+                    {dict.error}
+                  </p>
+                )}
+                <button className="btn-secondary" onClick={() => reveal()}>
                   <Eye className="h-4 w-4" /> Afficher la réponse
                 </button>
               </>
