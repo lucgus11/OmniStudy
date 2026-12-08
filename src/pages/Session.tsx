@@ -5,9 +5,10 @@ import { CardView } from '@/components/CardView';
 import { Loading, ProgressBar } from '@/components/ui';
 import { loadCards } from '@/lib/active';
 import { commonCardSubject, readScope } from '@/lib/scope';
+import { weakCards } from '@/lib/stats';
 import { formatClock, formatDuration } from '@/lib/date';
 import { useTick } from '@/lib/hooks';
-import { gradeCard, recordSession } from '@/lib/repo';
+import { gradeCard, recordSession, setCardFlag } from '@/lib/repo';
 import { PACE_CONFIG, buildQueue } from '@/lib/srs';
 import type { Card, Grade, Pace } from '@/lib/types';
 
@@ -57,6 +58,8 @@ export default function Session() {
   const [recSubject, setRecSubject] = useState<string | null>(scope.subjectId);
   const subjectId = recSubject;
   const force = params.get('force') === '1';
+  /** « Points faibles » : les 20 cartes les plus ratées du périmètre */
+  const weak = params.get('weak') === '1';
 
   const [queue, setQueue] = useState<Card[] | null>(null);
   const [i, setI] = useState(0);
@@ -74,7 +77,9 @@ export default function Session() {
       const explicit = scope.courseIds.length > 0;
       const cards = await loadCards({ subjectId: scope.subjectId, courseIds: scope.courseIds, includeArchived: explicit });
       if (!alive) return;
-      const q = buildQueue(cards, { pace, subjectId: scope.subjectId, courseIds: scope.courseIds, force });
+      const q = weak
+        ? weakCards(cards, 20)
+        : buildQueue(cards, { pace, subjectId: scope.subjectId, courseIds: scope.courseIds, force });
       setRecSubject(scope.subjectId ?? (explicit ? commonCardSubject(q) : null));
       setQueue(q);
     })();
@@ -82,7 +87,7 @@ export default function Session() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pace, scope.subjectId, courseIdsKey, force]);
+  }, [pace, scope.subjectId, courseIdsKey, force, weak]);
 
   const limit = PACE_CONFIG[pace].seconds;
   useTick(1000, !done && !!queue?.length);
@@ -222,7 +227,7 @@ export default function Session() {
 
   return (
     <Shell pace={pace} done={done} progress={progress} remaining={limit != null ? Math.max(0, limit - elapsed) : null} onQuit={() => (done ? nav('/') : finish())}>
-      {card && <CardView key={`${card.id}-${i}`} card={card} onGrade={(g, c) => void advance(g, c)} />}
+      {card && <CardView key={`${card.id}-${i}`} card={card} onGrade={(g, c) => void advance(g, c)} onFlag={(f) => void setCardFlag(card.id, f)} />}
       {timeUp && (
         <p className="mt-6 text-center text-xs text-muted">
           Temps écoulé — termine cette carte, la session s'arrêtera ensuite.

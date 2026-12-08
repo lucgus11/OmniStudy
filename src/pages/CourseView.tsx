@@ -1,11 +1,13 @@
-import { Archive, ArchiveRestore, ArrowLeft, EyeOff, Gamepad2, Headphones, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, EyeOff, Flag, Gamepad2, Headphones, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CardEditor } from '@/components/CardEditor';
 import { RichText } from '@/components/RichText';
 import { EmptyState, Loading, PageHeader, Segmented, Spinner, useToast } from '@/components/ui';
 import { generateForCourse, generateMoreForCourse } from '@/lib/generate';
 import { useCards, useCourse, useOnline } from '@/lib/hooks';
-import { deleteCard, deleteCourse, setCourseArchived, updateCourse } from '@/lib/repo';
+import { deleteCard, deleteCourse, setCardFlag, setCourseArchived, updateCourse } from '@/lib/repo';
+import type { Card } from '@/lib/types';
 import { useStore } from '@/lib/store';
 import { authStore, supabaseEnabled } from '@/lib/supabase';
 import { stripMarkers } from '@/lib/text';
@@ -22,7 +24,10 @@ export default function CourseView() {
   const cards = useCards({ courseId: id, includeArchived: true });
   const online = useOnline();
   const auth = useStore(authStore);
-  const [tab, setTab] = useState<Tab>('summary');
+  const [sp] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (['summary', 'quiz', 'source'].includes(sp.get('tab') ?? '') ? (sp.get('tab') as Tab) : 'summary'));
+  const [editor, setEditor] = useState<{ open: boolean; card: Card | null }>({ open: false, card: null });
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -39,6 +44,8 @@ export default function CourseView() {
     );
   }
 
+  const flaggedCount = cards.filter((c) => c.flagged).length;
+  const shown = onlyFlagged ? cards.filter((c) => c.flagged) : cards;
   const canAi = supabaseEnabled && !!auth.userId && online;
   const hasAi = course.aiStatus === 'done';
 
@@ -198,32 +205,59 @@ export default function CourseView() {
           <EmptyState icon={<Sparkles className="h-6 w-6" />} title="Pas encore de synthèse" text="Lance l'analyse IA pour générer la fiche, le Blur-Recall, le quiz et le script audio." />
         ))}
 
-      {tab === 'quiz' &&
-        (cards.length ? (
-          <ul className="card divide-y divide-line">
-            {cards.map((c) => (
-              <li key={c.id} className="flex items-start gap-3 px-4 py-3">
-                <span className="chip mt-0.5 shrink-0">{TYPE_LABEL[c.type]}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">{c.question}</p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {c.type === 'match' ? `${c.pairs.length} paires` : c.answer}
-                    {c.critical ? ' · ⚠ critique' : ''}
-                  </p>
-                </div>
-                <span
-                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${c.mastery === 2 ? 'bg-ok' : c.mastery === 1 ? 'bg-warn' : 'bg-line'}`}
-                  title={['À revoir / nouvelle', 'Moyen', 'Acquis'][c.mastery]}
-                />
-                <button className="btn-icon !h-7 !w-7" aria-label="Supprimer la carte" onClick={() => void deleteCard(c.id)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState title="Aucune question" text="Le quiz est généré par l'IA à partir du cours." />
-        ))}
+      {tab === 'quiz' && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button className="btn-secondary" onClick={() => setEditor({ open: true, card: null })}>
+              <Plus className="h-4 w-4" /> Ajouter une carte
+            </button>
+            {flaggedCount > 0 && (
+              <button className="chip-btn" data-active={onlyFlagged} aria-pressed={onlyFlagged} onClick={() => setOnlyFlagged((v) => !v)}>
+                <Flag className="h-3.5 w-3.5" /> À corriger ({flaggedCount})
+              </button>
+            )}
+          </div>
+          {shown.length ? (
+            <ul className="card divide-y divide-line">
+              {shown.map((c) => (
+                <li key={c.id} className="flex items-start gap-3 px-4 py-3">
+                  <span className="chip mt-0.5 shrink-0">{TYPE_LABEL[c.type]}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">{c.question}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {c.type === 'match' ? `${c.pairs.length} paires` : c.answer}
+                      {c.critical ? ' · ⚠ critique' : ''}
+                      {c.origin === 'manual' ? ' · ✎ perso' : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${c.mastery === 2 ? 'bg-ok' : c.mastery === 1 ? 'bg-warn' : 'bg-line'}`}
+                    title={['À revoir / nouvelle', 'Moyen', 'Acquis'][c.mastery]}
+                  />
+                  <button
+                    className={`btn-icon !h-7 !w-7 ${c.flagged ? '!text-warn' : ''}`}
+                    aria-label={c.flagged ? 'Retirer le signalement' : 'Signaler à corriger'}
+                    aria-pressed={!!c.flagged}
+                    title={c.flagged ? 'À corriger — cliquer pour retirer' : 'Signaler à corriger'}
+                    onClick={() => void setCardFlag(c.id, !c.flagged)}
+                  >
+                    <Flag className="h-3.5 w-3.5" fill={c.flagged ? 'currentColor' : 'none'} />
+                  </button>
+                  <button className="btn-icon !h-7 !w-7" aria-label="Modifier la carte" onClick={() => setEditor({ open: true, card: c })}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button className="btn-icon !h-7 !w-7" aria-label="Supprimer la carte" onClick={() => void deleteCard(c.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title={onlyFlagged ? 'Aucune carte à corriger' : 'Aucune question'} text="Génère le quiz avec l'IA, ou ajoute tes propres cartes." />
+          )}
+          <CardEditor open={editor.open} card={editor.card} courseId={course.id} onClose={() => setEditor({ open: false, card: null })} />
+        </>
+      )}
 
       {tab === 'source' &&
         (editing ? (
