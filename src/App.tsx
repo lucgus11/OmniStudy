@@ -19,6 +19,7 @@ const Session = lazy(() => import('./pages/Session'));
 const Recall = lazy(() => import('./pages/Recall'));
 const AudioPage = lazy(() => import('./pages/AudioPage'));
 const Game = lazy(() => import('./pages/Game'));
+const Dungeon = lazy(() => import('./pages/Dungeon'));
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/session" element={<Session />} />
           <Route path="/recall/:courseId" element={<Recall />} />
           <Route path="/game" element={<Game />} />
+          <Route path="/dungeon" element={<Dungeon />} />
 
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
