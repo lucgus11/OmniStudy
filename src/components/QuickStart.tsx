@@ -1,4 +1,4 @@
-import { AudioLines, Brain, EyeOff, Flame, Gamepad2, Layers, Play, Zap, Timer, Infinity as InfinityIcon } from 'lucide-react';
+import { AudioLines, Brain, EyeOff, Flame, Gamepad2, Layers, Play, Swords, Zap, Timer, Infinity as InfinityIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from './ui';
@@ -17,12 +17,14 @@ const PACES: { value: Pace; icon: typeof Zap; sub: string }[] = [
   { value: 'urgent', icon: Flame, sub: 'J-1' },
 ];
 
-const FORMATS: { value: SessionMode; label: string; icon: typeof Layers; hint: string }[] = [
+type Format = SessionMode | 'dungeon';
+const FORMATS: { value: Format; label: string; icon: typeof Layers; hint: string }[] = [
   { value: 'cards', label: 'Cartes & quiz', icon: Layers, hint: 'Répétition espacée' },
   { value: 'blur', label: 'Blur-Recall', icon: EyeOff, hint: 'Rappel flou' },
   { value: 'podcast', label: 'Podcast', icon: AudioLines, hint: 'Écoute continue' },
   { value: 'voice', label: 'Interro vocale', icon: Brain, hint: 'Questions à voix haute' },
-  { value: 'game', label: 'Jeu', icon: Gamepad2, hint: 'Millionnaire' },
+  { value: 'game', label: 'Millionnaire', icon: Gamepad2, hint: 'Jeu : échelle de gains' },
+  { value: 'dungeon', label: 'Donjon', icon: Swords, hint: 'Jeu : monstres, butin, boss' },
 ];
 
 /** Sélecteur rapide : durée / contexte + format → démarre une session en un clic. */
@@ -40,7 +42,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
   );
 
   const [pace, setPace] = useState<Pace>('express');
-  const [format, setFormat] = useState<SessionMode>('cards');
+  const [format, setFormat] = useState<Format>('cards');
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const seeded = useRef(false);
   const [touched, setTouched] = useState(false);
@@ -71,6 +73,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
     const q = writeScope(new URLSearchParams({ pace }), { courseIds: existing });
 
     if (format === 'cards') return nav(`/session?${q}`);
+    if (format === 'dungeon') return nav(`/dungeon?${writeScope(new URLSearchParams(), { courseIds: existing })}`);
     if (format === 'game') {
       return nav(`/game?${writeScope(new URLSearchParams(), { courseIds: existing })}`);
     }
@@ -124,7 +127,7 @@ export function QuickStart({ compact = false, defaultSubjectId = null }: { compa
         <div className="mt-4 space-y-4">
           <div>
             <span className="label">Format</span>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Format de révision">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Format de révision">
               {FORMATS.map(({ value, label, icon: Icon, hint }) => (
                 <button
                   key={value}
