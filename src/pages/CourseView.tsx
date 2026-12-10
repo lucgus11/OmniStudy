@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, EyeOff, Flag, Gamepad2, Headphones, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, EyeOff, Flag, Gamepad2, Headphones, Pencil, Plus, RefreshCw, Sparkles, Swords, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CardEditor } from '@/components/CardEditor';
@@ -120,6 +120,9 @@ export default function CourseView() {
             </Link>
             <Link to={`/game?course=${course.id}`} className="btn-secondary">
               <Gamepad2 className="h-4 w-4" /> Jouer
+            </Link>
+            <Link to={`/dungeon?course=${course.id}`} className="btn-secondary">
+              <Swords className="h-4 w-4" /> Donjon
             </Link>
             <Link to={`/audio?course=${course.id}&kind=podcast`} className="btn-secondary">
               <Headphones className="h-4 w-4" /> Écouter

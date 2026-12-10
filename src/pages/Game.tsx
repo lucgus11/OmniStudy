@@ -234,6 +234,8 @@ export default function Game() {
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
       if (e.key === 'Enter') {
         if (t.tagName === 'BUTTON') return; // le bouton gère son propre clic
+        // preventDefault : sinon l'Entrée « clique » aussi le bouton Continuer qui vient de prendre le focus
+        e.preventDefault();
         if (!revealed && selected !== null) void validate();
         else if (revealed) next();
         return;
